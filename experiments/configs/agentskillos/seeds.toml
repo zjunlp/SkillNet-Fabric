@@ -1,0 +1,3 @@
+[tier]
+id = "seeds"
+skill_root = "hf-skillnet-fabric/data/agentskillos/skill_seeds"

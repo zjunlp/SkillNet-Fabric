@@ -1,0 +1,3 @@
+[tier]
+id = "500"
+skill_root = "hf-skillnet-fabric/data/agentskillos/skill_top500"

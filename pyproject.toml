@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling>=1.25,<1.28"]
+build-backend = "hatchling.build"
+
+[project]
+name = "skillnet-fabric"
+version = "0.2.0"
+description = "Reference implementation and reproducible experiments for SkillFabric."
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+license = { file = "LICENSE" }
+authors = [
+  { name = "SkillFabric Contributors" }
+]
+dependencies = [
+  "httpx>=0.28,<1.0",
+  "litellm>=1.63.8,<1.90",
+  "numpy>=1.26,<3",
+  "pyyaml>=6.0,<7",
+  "rich>=13.9,<15",
+]
+
+[project.optional-dependencies]
+claude = [
+  "claude-agent-sdk>=0.2.110,<0.3",
+]
+codex = [
+  "openai-codex>=0.144.4,<0.2",
+]
+dev = [
+  "pytest>=8.0,<10",
+  "ruff>=0.8,<1",
+  "tomli>=2.0; python_version < '3.11'",
+]
+all = [
+  "claude-agent-sdk>=0.2.110,<0.3",
+  "openai-codex>=0.144.4,<0.2",
+]
+
+[project.scripts]
+skillfabric = "skillfabric.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/skillfabric"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["ARG", "B", "BLE", "C4", "E", "F", "I", "PERF", "PIE", "RET", "RUF", "SIM", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers --import-mode=importlib"
+testpaths = ["tests"]
+pythonpath = ["src"]

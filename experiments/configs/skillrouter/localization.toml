@@ -1,0 +1,39 @@
+[experiment]
+benchmark = "skillrouter-localization"
+method = "skillfabric"
+protocol_id = "localization-exploration-v3"
+
+[dataset]
+id = "skillrouter"
+root = "hf-skillnet-fabric/data/skillrouter"
+identity_root = "hf-skillnet-fabric/data"
+scored_tasks = "configs/skillrouter/scored_tasks.txt"
+metadata_task_count = 87
+scored_task_count = 75
+
+[graph]
+id = "G_SR"
+full_pool_size = 79141
+
+[model]
+reasoning_effort = "medium"
+
+[run]
+models = ["gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol"]
+localization_budgets = [10, 100, 1000, 5000, 10000, 79141]
+repetitions = [1]
+selection_budget = 10
+
+[execution]
+parallel = 32
+timeout_seconds = 7200
+max_attempts = 2
+retry_delay_seconds = 5
+
+[routing]
+seed_limit = 100
+max_depth = 2
+
+[paths]
+store_root = "outputs/analyses/skillrouter/localization-exploration-v3"
+runs_root = "outputs/skillrouter/analysis/localization-exploration-v3"

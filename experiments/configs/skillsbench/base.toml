@@ -1,0 +1,45 @@
+[experiment]
+benchmark = "skillsbench"
+dataset_id = "skillsbench@1.1"
+
+[dataset]
+release_root = "hf-skillnet-fabric/data/skillsbench/bench"
+task_count = 87
+
+[run]
+trial_slots = [1, 2, 3]
+route_parallel = 8
+execute_parallel = 20
+server_rpm = 200
+continue_on_error = true
+
+[[run.executors]]
+model = "gpt-5.4-mini"
+reasoning_effort = "medium"
+
+[[run.executors]]
+model = "gpt-5.6-terra"
+reasoning_effort = "xhigh"
+
+[routing]
+max_selected_skills = 10
+seed_limit = 24
+expanded_limit = 100
+max_depth = 2
+explorer_max_attempts = 2
+explorer_timeout_seconds = 0
+explorer_retry_delay_seconds = 5
+
+[planning]
+timeout_seconds = 0
+max_attempts = 2
+
+[aggregation]
+bootstrap_resamples = 10000
+bootstrap_seed = 2027
+confidence_level = 0.95
+
+[paths]
+runs_root = "outputs/skillsbench"
+package_store = "hf-skillnet-fabric/data/skillsbench/runtime"
+corpus_manifest = "outputs/skillsbench/corpus.json"

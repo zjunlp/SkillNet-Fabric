@@ -1,0 +1,41 @@
+[experiment]
+benchmark = "graphbuild"
+
+[builder]
+model = "gpt-5.6-luna"
+provider_model = "openai/responses/gpt-5.6-luna"
+reasoning_effort = "medium"
+candidate_top_k = 8
+relation_max_pairs = 4
+relation_max_prompt_tokens = 48000
+
+[embedding]
+model = "openai/bge-m3"
+dimension = 1024
+batch_size = 64
+concurrency = 16
+timeout_seconds = 60
+max_retries = 8
+
+[runtime]
+contract_llm_concurrency = 96
+relation_llm_concurrency = 64
+cycle_llm_concurrency = 384
+llm_timeout_seconds = 300
+llm_max_retries = 8
+llm_retry_backoff_seconds = 8
+llm_rate_limit_per_minute = 180
+llm_progress_every = 100
+llm_checkpoint_interval = 100
+llm_circuit_breaker_threshold = 10
+faiss_threads = 64
+faiss_query_batch_rows = 4096
+bm25_workers = 64
+resource_min_available_memory_gib = 16
+
+[paths]
+corpus_root = "hf-skillnet-fabric/data"
+graph_root = "outputs/graphs"
+manifest_root = "outputs/graph_build/manifests"
+work_root = "outputs/graph_build/work"
+snapshot_root = "outputs/graphs/cache_snapshots"

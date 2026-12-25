@@ -1,0 +1,35 @@
+[experiment]
+benchmark = "skillrouter"
+method = "skillfabric"
+
+[dataset]
+id = "skillrouter"
+root = "hf-skillnet-fabric/data/skillrouter"
+identity_root = "hf-skillnet-fabric/data"
+scored_tasks = "configs/skillrouter/scored_tasks.txt"
+metadata_task_count = 87
+scored_task_count = 75
+
+[graph]
+id = "G_SR"
+
+[model]
+id = "gpt-5.6-terra"
+reasoning_effort = "medium"
+
+[run]
+budgets = [5, 10]
+repetitions = [2, 3, 4]
+parallel = 32
+timeout_seconds = 7200
+max_attempts = 2
+retry_delay_seconds = 5
+continue_on_error = true
+
+[routing]
+seed_limit = 100
+expanded_limit = 1000
+max_depth = 2
+
+[paths]
+runs_root = "outputs/skillrouter/skillfabric"

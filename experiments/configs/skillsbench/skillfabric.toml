@@ -1,0 +1,18 @@
+[condition]
+id = "skillfabric"
+selection_mode = "routed"
+requires_corpus = true
+requires_package_store = true
+requires_graph = true
+uses_planner = true
+
+[run]
+route_parallel = 32
+execute_parallel = 28
+
+[routing]
+seed_limit = 100
+expanded_limit = 1000
+
+[graph]
+id = "G_SB"

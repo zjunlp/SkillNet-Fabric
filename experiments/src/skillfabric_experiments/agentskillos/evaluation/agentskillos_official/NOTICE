@@ -1,0 +1,17 @@
+AgentSkillOS evaluator snapshot
+================================
+
+This directory contains the minimal Bradley-Terry evaluator used by the
+AgentSkillOS experiments. It is adapted from:
+
+  https://github.com/ynulihao/AgentSkillOS
+
+The source snapshot was recovered from the experiment archive because the
+archived checkout did not retain Git metadata. AgentSkillOS declares the
+project under the MIT License.
+
+Local changes include package-relative imports, removal of unused CLIs and
+backends, and judge injection. Comparisons order discovered files
+deterministically, isolate renders per file and expose copies under temporary
+A/B paths. Pair ordering, verdict consolidation and Bradley-Terry fitting
+follow the archived evaluator.

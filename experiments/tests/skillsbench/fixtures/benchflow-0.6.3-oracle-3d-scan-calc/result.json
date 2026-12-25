@@ -1,0 +1,129 @@
+{
+  "task_name": "3d-scan-calc",
+  "rollout_name": "3d-scan-calc__dba7b2c0",
+  "rewards": {
+    "reward": 1.0
+  },
+  "agent": "oracle",
+  "agent_name": "oracle",
+  "model": null,
+  "skill_mode": "no-skill",
+  "skill_source": "none",
+  "requested_skills_dir": null,
+  "effective_skills_dir": null,
+  "skills_sandbox_dir": null,
+  "include_task_skills": false,
+  "n_tool_calls": 0,
+  "n_skill_invocations": 0,
+  "n_prompts": 1,
+  "agent_result": {
+    "n_tool_calls": 0,
+    "n_skill_invocations": 0,
+    "n_prompts": 1,
+    "n_input_tokens": 0,
+    "n_output_tokens": 0,
+    "n_cache_read_tokens": 0,
+    "n_cache_creation_tokens": 0,
+    "total_tokens": 0,
+    "cost_usd": null,
+    "usage_source": "unavailable",
+    "price_source": null
+  },
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_cost_usd": null
+  },
+  "trajectory_summary": {
+    "steps": 1,
+    "tool_call_steps": 0,
+    "user_message_steps": 0,
+    "agent_message_steps": 0,
+    "agent_thought_steps": 0,
+    "other_steps": 1,
+    "event_type_counts": {
+      "oracle": 1
+    },
+    "tool_call_status_counts": {},
+    "partial_trajectory": false,
+    "trajectory_source": null
+  },
+  "usage_tracking": {
+    "requested": "auto",
+    "status": "unavailable",
+    "environment": "docker",
+    "endpoint_kind": "host",
+    "usage_source": "unavailable"
+  },
+  "error": null,
+  "error_category": null,
+  "verifier_error": null,
+  "verifier_error_category": null,
+  "export_error": null,
+  "idle_timeout_info": null,
+  "agent_timeout_info": null,
+  "sandbox_startup_info": null,
+  "transport_error_info": null,
+  "verifier_timeout_info": null,
+  "api_error_info": null,
+  "suspected_api_error_info": null,
+  "partial_trajectory": false,
+  "trajectory_source": null,
+  "started_at": "2026-07-17 15:10:50.945651",
+  "finished_at": "2026-07-17 15:11:51.230728",
+  "timing": {
+    "environment_setup": 47.3,
+    "verifier": 5.7,
+    "total": 60.3
+  },
+  "scenes": [
+    {
+      "name": "default",
+      "skills_dir": null,
+      "roles": [
+        {
+          "name": "agent",
+          "agent": "oracle",
+          "model": null,
+          "reasoning_effort": null,
+          "timeout_sec": null,
+          "idle_timeout_sec": null,
+          "skills_dir": null,
+          "capabilities": null,
+          "env_keys": []
+        }
+      ],
+      "turns": [
+        {
+          "role": "agent",
+          "has_prompt": false
+        }
+      ]
+    }
+  ],
+  "loop": {
+    "strategy": "single-shot"
+  },
+  "source": {
+    "type": "github",
+    "repo": "Icarus-Chen/SkillFabric-Experiment",
+    "requested_ref": "main",
+    "resolved_sha": "c5d608e3004a03c615344b4213903ad0fd4f208d",
+    "path": "Experiment/vendor/SkillsBench/tasks/3d-scan-calc",
+    "dirty": false,
+    "file_hashes": {
+      "environment/Dockerfile": "sha256:35ef5b0ff40cbfa1e98d34e28390d738afdb66bfdaa5120216565dd200844051",
+      "environment/material_density_table.md": "sha256:72a9aca1b634f8cf9d6e29beed47f8d31796d727a3017b616b32e10d953d9f64",
+      "environment/scan_data.stl": "sha256:d7f6193b534e9feacd21e8de1fd193c1cf7cf22f80915bb04b86a89e0dbc17a8",
+      "environment/skills/mesh-analysis/SKILL.md": "sha256:b0c908a5e74b53e73d53105526a57949b90a3e733ea35c14fe8406342b84f7fe",
+      "environment/skills/mesh-analysis/scripts/mesh_tool.py": "sha256:f8b9265f8355b89732219f455678b7474eb7c2f6cb53daed067f6d4d700a6837",
+      "oracle/solve.sh": "sha256:f492d5c039b253d9b64152b025165a47ea80737c5c13bf07cf0425897f9c3a15",
+      "task.md": "sha256:119cbbd1797f621920bc2adab7797d67bbc6abe15dd72c052ab7973a6eae3a40",
+      "verifier/test.sh": "sha256:dfb59780bbce55de353a8c7f25ad136e7c0fc75da3744bd54b273aed42a8bb16",
+      "verifier/test_outputs.py": "sha256:0129d7f08adddad68bd2e93f0aaea79d6b2e05d7b2f2aaa06f17d4b71804b9ff"
+    }
+  },
+  "task_digest": "sha256:b25e882d1d3a44e4089cd3cea60ebfdfb1b5ac163b2cce0c5ab12a2d439ccf40",
+  "sandbox_id": null
+}

@@ -1,0 +1,49 @@
+[experiment]
+benchmark = "agentskillos"
+method = "skillfabric"
+
+[dataset]
+root = "hf-skillnet-fabric/data/agentskillos"
+tasks = "hf-skillnet-fabric/data/agentskillos/bench/tasks"
+task_count = 30
+
+[run]
+parallel = 5
+continue_on_error = true
+timeout_seconds = 0
+
+[[run.executors]]
+model = "gpt-5.4-mini"
+reasoning_effort = "medium"
+
+[[run.executors]]
+model = "gpt-5.6-terra"
+reasoning_effort = "xhigh"
+
+[pool_parallel."gpt-5.4-mini"]
+500 = 8
+1k = 8
+
+[routing]
+max_selected_skills = 8
+seed_limit = 8
+expanded_limit = 100
+max_depth = 2
+explorer_max_turns = 24
+explorer_load_timeout_ms = 30000
+explorer_timeout_seconds = 300
+explorer_max_attempts = 2
+explorer_retry_delay_seconds = 1
+
+[planning]
+context_max_tokens = 100000
+timeout_seconds = 0
+max_attempts = 2
+retry_delay_seconds = 1
+
+[execution]
+max_attempts = 2
+retry_delay_seconds = 30
+
+[paths]
+runs_root = "outputs/agentskillos/skillfabric"

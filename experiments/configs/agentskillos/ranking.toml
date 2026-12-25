@@ -1,0 +1,18 @@
+[experiment]
+benchmark = "agentskillos-ranking"
+
+[ranking]
+method_labels = ["w/o Skills", "Full Pool", "AgentSkillOS", "SkillNet-Fabric"]
+tiers = ["seeds", "500", "1k"]
+task_count = 30
+
+[judge]
+model = "gpt-5.6-terra"
+reasoning_effort = "medium"
+timeout_seconds = 0
+max_attempts = 2
+retry_delay_seconds = 30
+
+[paths]
+tasks = "hf-skillnet-fabric/data/agentskillos/bench/tasks"
+runs_root = "outputs/agentskillos/ranking"

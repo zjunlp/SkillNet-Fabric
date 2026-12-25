@@ -1,0 +1,416 @@
+"""SkillFabric command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from skillfabric.graph.builder import (
+    BuildConfig,
+    BuildResult,
+    _BuildDependencies,
+    build_workspace,
+)
+from skillfabric.indexing.embeddings import ApiEmbeddingProvider
+from skillfabric.planner.package import (
+    plan_execution_package,
+)
+from skillfabric.router.config import RouterConfig
+from skillfabric.router.models import RouteResult
+from skillfabric.router.routing import route_task
+from skillfabric.router.traces import _new_trace_id, validate_trace_id
+from skillfabric.runtime.console import command_status, print_command_result
+from skillfabric.runtime.defaults import default_router_options
+from skillfabric.runtime.llm import read_env_file
+from skillfabric.storage import Workspace, atomic_write_text
+from skillfabric.wiki.explorer.backends.base import EXPLORER_BACKENDS
+from skillfabric.wiki.models import WikiBuildResult
+from skillfabric.wiki.task_wiki import render_task_wiki_skill_card
+
+PUBLIC_COMMANDS = (
+    "init",
+    "help",
+    "build",
+    "route",
+    "plan",
+    "task-wiki",
+)
+_CONFIG_ALIASES = {
+    "OPENAI_API_KEY": ("OPENAI_API_KEY",),
+    "EMBEDDING_API_KEY": ("EMBEDDING_API_KEY",),
+}
+
+
+def main(argv: list[str] | None = None) -> None:
+    argv_list = list(sys.argv[1:] if argv is None else argv)
+    parser, command_parsers = _build_parser()
+    args = parser.parse_args(argv_list)
+    if args.command == "help":
+        _help(args, command_parsers)
+        return
+    args.handler(args)
+
+
+def _build_parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParser]]:
+    parser = argparse.ArgumentParser(
+        prog="skillfabric",
+        description="Build semantic skill graphs, route tasks, and prepare execution prompts.",
+    )
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    commands: dict[str, argparse.ArgumentParser] = {}
+
+    init_parser = subcommands.add_parser("init", help="Configure API settings")
+    init_parser.add_argument("--env-file", default=".env")
+    init_parser.add_argument("--check", action="store_true")
+    init_parser.add_argument("--json", action="store_true")
+    init_parser.add_argument("--force", action="store_true")
+    init_parser.set_defaults(handler=_init)
+    commands["init"] = init_parser
+
+    help_parser = subcommands.add_parser("help", help="Show workflow or command help")
+    help_parser.add_argument("topic", nargs="?", default="workflow")
+    commands["help"] = help_parser
+
+    build_parser = subcommands.add_parser("build", help="Build graph and wiki artifacts")
+    build_parser.add_argument("--skill-root", required=True)
+    build_parser.add_argument("--workspace", default=".skillfabric")
+    build_parser.add_argument("--env-file", default=".env")
+    _add_output_options(build_parser)
+    build_parser.set_defaults(handler=_build)
+    commands["build"] = build_parser
+
+    route_parser = subcommands.add_parser("route", help="Route a task through the task Wiki")
+    route_parser.add_argument("query")
+    _add_route_options(route_parser)
+    route_parser.set_defaults(handler=_route)
+    commands["route"] = route_parser
+
+    plan_parser = subcommands.add_parser("plan", help="Generate one execution prompt")
+    plan_parser.add_argument("query", nargs="?")
+    plan_parser.add_argument("--route-file")
+    plan_parser.add_argument("--workspace", default=".skillfabric")
+    plan_parser.add_argument("--env-file", default=".env")
+    _add_route_tuning(plan_parser)
+    _add_output_options(plan_parser)
+    plan_parser.set_defaults(handler=_plan)
+    commands["plan"] = plan_parser
+
+    task_wiki_parser = subcommands.add_parser("task-wiki", help="Inspect a task Wiki")
+    task_wiki_commands = task_wiki_parser.add_subparsers(
+        dest="task_wiki_command",
+        required=True,
+    )
+    card_parser = task_wiki_commands.add_parser("card", help="Print one task Wiki skill card")
+    card_parser.add_argument("task_wiki_root")
+    card_parser.add_argument("skill_id")
+    card_parser.set_defaults(handler=_task_wiki_card)
+    commands["task-wiki"] = task_wiki_parser
+
+    return parser, commands
+
+
+def _add_output_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--json", action="store_true", help="Print machine-readable JSON")
+
+
+def _add_route_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--workspace", default=".skillfabric")
+    parser.add_argument("--env-file", default=".env")
+    _add_route_tuning(parser)
+    _add_output_options(parser)
+
+
+def _add_route_tuning(parser: argparse.ArgumentParser) -> None:
+    """Add route controls that describe the requested result, not internals."""
+
+    parser.add_argument("--max-selected-skills", type=int)
+    parser.add_argument("--backend", choices=EXPLORER_BACKENDS, default="claude")
+
+
+def _help(
+    args: argparse.Namespace,
+    command_parsers: dict[str, argparse.ArgumentParser],
+) -> None:
+    topic = str(args.topic)
+    if topic in {"workflow", "quickstart"}:
+        print(
+            "1. skillfabric init --env-file .env\n"
+            "2. skillfabric build --skill-root skills --workspace .skillfabric --env-file .env\n"
+            '3. skillfabric plan "your task" --workspace .skillfabric --env-file .env'
+        )
+        return
+    if topic in command_parsers:
+        command_parsers[topic].print_help()
+        return
+    raise SystemExit(f"unknown help topic: {topic}")
+
+
+def _init(args: argparse.Namespace) -> None:
+    env_path = Path(args.env_file)
+    status = _configuration_status(env_path)
+    if args.check:
+        if args.json:
+            print(json.dumps(status, ensure_ascii=False, indent=2))
+        else:
+            state = "ready" if status["configured"] else "missing configuration"
+            print(f"SkillFabric API configuration: {state}")
+            if status["missing"]:
+                print(f"Missing: {', '.join(status['missing'])}")
+        return
+
+    existing = read_env_file(env_path)
+    updates: dict[str, str] = {}
+    prompts = (
+        ("OPENAI_API_KEY", True),
+        ("OPENAI_BASE_URL", False),
+        ("EMBEDDING_API_KEY", True),
+        ("EMBEDDING_BASE_URL", False),
+    )
+    for field, secret in prompts:
+        if existing.get(field) and not args.force:
+            continue
+        value = (
+            getpass.getpass(f"{field} (input hidden): ") if secret else input(f"{field}: ")
+        ).strip()
+        if value:
+            updates[field] = value
+    if updates:
+        _write_env_values(env_path, updates)
+    result = _configuration_status(env_path)
+    if not result["configured"]:
+        raise SystemExit(f"configuration incomplete; missing: {', '.join(result['missing'])}")
+    print(f"SkillFabric API configuration ready: {env_path}")
+
+
+def _configuration_status(env_path: Path) -> dict[str, Any]:
+    values = read_env_file(env_path)
+    present: dict[str, bool] = {}
+    sources: dict[str, str] = {}
+    for field, aliases in _CONFIG_ALIASES.items():
+        file_key = next((key for key in aliases if values.get(key)), None)
+        shell_key = next((key for key in aliases if os.environ.get(key)), None)
+        present[field] = bool(file_key or shell_key)
+        sources[field] = "env_file" if file_key else "environment" if shell_key else "missing"
+    missing = [field for field in _CONFIG_ALIASES if not present[field]]
+    llm_configured = present["OPENAI_API_KEY"]
+    embedding_configured = present["EMBEDDING_API_KEY"]
+    return {
+        "env_file": str(env_path),
+        "configured": not missing,
+        "llm_configured": llm_configured,
+        "embedding_configured": embedding_configured,
+        "present": present,
+        "sources": sources,
+        "missing": missing,
+    }
+
+
+def _write_env_values(path: Path, updates: dict[str, str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    output: list[str] = []
+    remaining = dict(updates)
+    for line in lines:
+        key, separator, _value = line.partition("=")
+        normalized = key.strip()
+        if separator and normalized in remaining:
+            output.append(f"{normalized}={remaining.pop(normalized)}")
+        else:
+            output.append(line)
+    output.extend(f"{key}={value}" for key, value in remaining.items())
+    atomic_write_text(path, "\n".join(output).rstrip() + "\n")
+    path.chmod(0o600)
+
+
+def _build(args: argparse.Namespace) -> None:
+    _require_api_configuration(Path(args.env_file))
+    with command_status("Building skill graph and Full Wiki...", enabled=_show_status(args)):
+        result = build_workspace(
+            BuildConfig(
+                skill_root=args.skill_root,
+                workspace=args.workspace,
+                llm_env_path=args.env_file,
+            ),
+            dependencies=_BuildDependencies(
+                embedding_provider=ApiEmbeddingProvider.from_env(
+                    env_path=args.env_file,
+                )
+            ),
+        )
+    print_command_result("build", _build_output(result, result.wiki), json_mode=args.json)
+
+
+def _require_api_configuration(env_path: Path) -> None:
+    status = _configuration_status(env_path)
+    if status["missing"]:
+        raise SystemExit(
+            "missing API configuration: "
+            f"{', '.join(status['missing'])}. Run `skillfabric init --env-file {env_path}`."
+        )
+
+
+def _build_output(result: BuildResult, wiki: WikiBuildResult) -> dict[str, Any]:
+    workspace = result.workspace
+    artifacts: dict[str, Any] = {
+        "registry": str(workspace.graph_dir / "registry.jsonl"),
+        "contracts": str(workspace.graph_dir / "contracts.jsonl"),
+        "relation_decisions": str(workspace.graph_dir / "relation_decisions.jsonl"),
+        "graph": str(workspace.graph_dir / "graph.json"),
+        "bm25": str(workspace.graph_dir / "bm25.sqlite"),
+        "embeddings": str(workspace.graph_dir / "embeddings.json"),
+        "status": str(workspace.status_path),
+    }
+    artifacts["wiki"] = {
+        "index": str(workspace.wiki_dir / "index.md"),
+        "pages_written": wiki.pages_written,
+    }
+    return {
+        "workspace": str(workspace.root),
+        "build_id": result.graph.build_id,
+        "incremental": bool(result.stats.get("incremental", False)),
+        "added_skill_count": int(result.stats.get("added_skill_count", 0)),
+        "modified_skill_count": int(result.stats.get("modified_skill_count", 0)),
+        "removed_skill_count": int(result.stats.get("removed_skill_count", 0)),
+        "reused_skill_count": int(result.stats.get("reused_skill_count", 0)),
+        "cache": {
+            "contracts_reused": int(result.stats.get("contract_cache_hits", 0)),
+            "relations_reused": int(result.stats.get("relation_cache_hits", 0)),
+            "embeddings_reused": int(result.stats.get("embedding_cache_hits", 0)),
+            "embeddings_created": int(result.stats.get("new_embedding_count", 0)),
+        },
+        "skill_count": len(result.graph.nodes),
+        "graph": {
+            "node_count": len(result.graph.nodes),
+            "edge_count": len(result.graph.edges),
+            "edge_counts": result.stats.get("edge_counts", {}),
+        },
+        "artifacts": artifacts,
+    }
+
+
+def _route(args: argparse.Namespace) -> None:
+    with command_status("Routing through the Task Wiki...", enabled=_show_status(args)):
+        payload = route_task(_router_config(args, query=args.query)).to_dict()
+    print_command_result("route", payload, json_mode=args.json)
+
+
+def _plan(args: argparse.Namespace) -> None:
+    with command_status("Routing and preparing the execution plan...", enabled=_show_status(args)):
+        route, query, default_root = _plan_route_context(args)
+        workspace = Workspace(args.workspace)
+        result = plan_execution_package(
+            workspace,
+            route,
+            query=query,
+            env_file=args.env_file,
+            package_root=default_root,
+        )
+    print_command_result("plan", result.to_dict(), json_mode=args.json)
+
+
+def _plan_route_context(args: argparse.Namespace) -> tuple[RouteResult, str, Path]:
+    workspace = Workspace(args.workspace)
+    if args.route_file:
+        route_path = _inside(workspace.runs_dir, args.route_file)
+        route = RouteResult.from_dict(_read_json_file(route_path))
+        query_payload = _read_json_file(route_path.parent / "query.json")
+        try:
+            prepared_query = _required_artifact_string(
+                query_payload.get("query"),
+                label="route query artifact",
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        if args.query and args.query != prepared_query:
+            raise SystemExit("plan query differs from the route query")
+        return route, prepared_query, route_path.parent / "execution_package"
+    if not args.query:
+        raise SystemExit("plan requires a query or --route-file")
+    trace_id = _new_trace_id(args.query)
+    route = route_task(_router_config(args, query=args.query, trace_id=trace_id))
+    trace_dir = _trace_dir(workspace, trace_id)
+    return route, args.query, trace_dir / "execution_package"
+
+
+def _task_wiki_card(args: argparse.Namespace) -> None:
+    try:
+        print(render_task_wiki_skill_card(args.task_wiki_root, args.skill_id), end="")
+    except (FileNotFoundError, KeyError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
+
+
+def _router_config(
+    args: argparse.Namespace,
+    *,
+    query: str,
+    trace_id: str | None = None,
+) -> RouterConfig:
+    defaults = default_router_options()
+    return RouterConfig(
+        workspace=args.workspace,
+        query=query,
+        env_file=args.env_file,
+        trace_id=trace_id if trace_id is not None else getattr(args, "trace_id", None),
+        max_selected_skills=(
+            defaults.max_selected_skills
+            if args.max_selected_skills is None
+            else args.max_selected_skills
+        ),
+        seed_limit=defaults.seed_limit,
+        expanded_limit=defaults.expanded_limit,
+        max_depth=defaults.max_depth,
+        explorer_backend=args.backend,
+        explorer_max_turns=defaults.explorer_max_turns,
+        explorer_load_timeout_ms=defaults.explorer_load_timeout_ms,
+        explorer_timeout_seconds=defaults.explorer_timeout_seconds,
+        explorer_max_attempts=defaults.explorer_max_attempts,
+        explorer_retry_delay_seconds=defaults.explorer_retry_delay_seconds,
+    )
+
+
+def _show_status(args: argparse.Namespace) -> bool:
+    return not args.json
+
+
+def _read_json_file(path: Path) -> dict[str, Any]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"JSON artifact must contain an object: {path}")
+    return payload
+
+
+def _inside(root: Path, value: str | Path) -> Path:
+    root = root.resolve()
+    path = Path(value)
+    candidate = (root / path if not path.is_absolute() else path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise SystemExit(f"path must stay inside {root}: {value}") from exc
+    return candidate
+
+
+def _trace_dir(workspace: Workspace, trace_id: str) -> Path:
+    return _inside(
+        workspace.runs_dir,
+        workspace.runs_dir / validate_trace_id(trace_id),
+    )
+
+
+def _required_artifact_string(value: object, *, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(
+            f"{label} must contain a non-empty string query"
+            if label == "route query artifact"
+            else f"{label} must be a non-empty string"
+        )
+    return value
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

@@ -1,0 +1,25 @@
+[experiment]
+benchmark = "agentskillos-ablation"
+method = "skillfabric"
+
+[dataset]
+root = "hf-skillnet-fabric/data/agentskillos"
+tasks = "hf-skillnet-fabric/data/agentskillos/bench/tasks"
+
+[run]
+parallel = 12
+task_limit = 30
+variants = ["full", "no_graph_expansion", "no_relations", "no_cards", "no_sources"]
+continue_on_error = true
+
+[routing]
+explorer_timeout_seconds = 0
+
+[judge]
+model = "gpt-5.6-terra"
+reasoning_effort = "medium"
+concurrency = 10
+alpha = 0.1
+
+[paths]
+runs_root = "outputs/agentskillos/ablation"

@@ -1,0 +1,13 @@
+[condition]
+id = "skillsvote"
+selection_mode = "routed"
+requires_corpus = true
+requires_package_store = true
+requires_graph = false
+uses_planner = false
+
+[run]
+execute_parallel = 32
+
+[paths]
+selection = "configs/skillsbench/selections/skillsvote/selection.json"

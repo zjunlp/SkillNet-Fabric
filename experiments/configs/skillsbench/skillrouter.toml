@@ -1,0 +1,10 @@
+[condition]
+id = "skillrouter"
+selection_mode = "routed"
+requires_corpus = true
+requires_package_store = true
+requires_graph = false
+uses_planner = false
+
+[paths]
+selection = "configs/skillsbench/selections/skillrouter/selection.json"

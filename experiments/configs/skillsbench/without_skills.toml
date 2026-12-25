@@ -1,0 +1,7 @@
+[condition]
+id = "without_skills"
+selection_mode = "deterministic"
+requires_corpus = false
+requires_package_store = false
+requires_graph = false
+uses_planner = false

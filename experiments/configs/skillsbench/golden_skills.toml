@@ -1,0 +1,10 @@
+[condition]
+id = "golden_skills"
+selection_mode = "deterministic"
+requires_corpus = false
+requires_package_store = true
+requires_graph = false
+uses_planner = false
+
+[paths]
+gold_layer = "hf-skillnet-fabric/data/skillsbench/gold"
